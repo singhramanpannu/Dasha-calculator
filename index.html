@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free Dasha Calculator: find your current Mahadasha</title>
+<meta name="description" content="Free Vimshottari Dasha calculator. Enter your birth date and time to see your Moon sign, nakshatra, current Mahadasha and Antardasha.">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Which planet’s period are you living in?</h1>
+  <p class="lead">Enter your birth details to find your current Mahadasha and Antardasha. It’s free, and the calculation happens on your device.</p>
+
+  <div class="hero">
+    <form id="f" novalidate>
+      <label>Date of birth <input type="date" id="d" min="1920-01-01" required></label>
+      <label>Time of birth (India time) <input type="time" id="t" required></label>
+      <small>For births in India. An inaccurate time can shift your dates by months.</small>
+      <button>Calculate my Dasha</button>
+      <p class="err" id="err" role="alert"></p>
+    </form>
+    <svg id="wheel" viewBox="0 0 400 400" role="img" aria-label="The 120 year cycle of nine planetary periods"></svg>
+  </div>
+
+  <section id="result" hidden aria-live="polite">
+    <h2 id="now"></h2>
+    <p class="mute" id="meaning"></p>
+    <div class="facts">
+      <div>Moon sign<b id="rashi"></b></div>
+      <div>Nakshatra<b id="nak"></b></div>
+      <div>Antardasha<b id="antar"></b><span id="antarEnd"></span></div>
+    </div>
+    <p id="progText"></p>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="cta">
+      <div>
+        <h3>See your whole timeline</h3>
+        <p class="mute">Every main period and sub-period with dates, explained in plain language.</p>
+      </div>
+      <button id="buy">Get full report, ₹99</button>
+    </div>
+  </section>
+
+  <article>
+    <h2>What is a Dasha?</h2>
+    <p>Vimshottari Dasha is a system in Vedic astrology that divides 120 years into periods ruled by nine planets. Your starting period depends on the nakshatra the Moon occupied when you were born.</p>
+    <p>Each main period (Mahadasha) is split into nine sub-periods (Antardasha). Treat the readings as a prompt for reflection, not a prediction or a substitute for medical, legal or money advice.</p>
+  </article>
+</main>
+
+<dialog id="dlg">
+  <h2>Reports open soon</h2>
+  <p class="mute">Leave your email and we’ll tell you when the ₹99 report is ready. No payment now.</p>
+  <form id="lead">
+    <label>Email <input type="email" id="email" name="email" required></label>
+    <button>Notify me</button>
+    <p id="msg" role="status"></p>
+  </form>
+  <button class="link" onclick="dlg.close()">Close</button>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
