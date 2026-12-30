@@ -1,68 +1,122 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Free Dasha Calculator: find your current Mahadasha</title>
-<meta name="google-site-verification" content="kUjs0EP_02RkW07Z9ttY9vr4BRBMe-g0rIzlXro2AhM" />
-<meta name="description" content="Free Vimshottari Dasha calculator. Enter your birth date and time to see your Moon sign, nakshatra, current Mahadasha and Antardasha.">
-<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vimshottari Dasha &amp; Yoga Calculator</title>
+  <meta name="google-site-verification" content="kUjs0EP_02RkW07Z9ttY9vr4BRBMe-g0rIzlXro2AhM" />
+  <meta name="description" content="Free Dasha calculator with D1, D9 and D10 charts for any birthplace in the world." />
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<main>
-  <h1>Which planet’s period are you living in?</h1>
-  <p class="lead">Enter your birth details to find your current Mahadasha and Antardasha. It’s free, and the calculation happens on your device.</p>
+  <main class="app">
+    <header class="app-header">
+      <h1>Vimshottari Dasha Calculator</h1>
+      <p class="subtitle">Track your active Mahadasha, Antardasha, and top Raj / Dhana Yoga signals.</p>
+    </header>
 
-  <div class="hero">
-    <form id="f" novalidate>
-      <label>Date of birth <input type="date" id="d" min="1920-01-01" required></label>
-      <label>Time of birth (India time) <input type="time" id="t" required></label>
-      <small>For births in India. An inaccurate time can shift your dates by months.</small>
-      <button>Calculate my Dasha</button>
-      <p class="err" id="err" role="alert"></p>
-    </form>
-    <svg id="wheel" viewBox="0 0 400 400" role="img" aria-label="The 120 year cycle of nine planetary periods"></svg>
-  </div>
+    <section class="card" aria-label="Birth details form">
+      <form id="dasha-form" class="form-grid">
+        <label>
+          Birth Date
+          <input type="date" id="birth-date" required />
+        </label>
 
-  <section id="result" hidden aria-live="polite">
-    <h2 id="now"></h2>
-    <p class="mute" id="meaning"></p>
-    <div class="facts">
-      <div>Moon sign<b id="rashi"></b></div>
-      <div>Nakshatra<b id="nak"></b></div>
-      <div>Antardasha<b id="antar"></b><span id="antarEnd"></span></div>
-    </div>
-    <p id="progText"></p>
-    <div class="bar"><i id="prog"></i></div>
-    <div class="cta">
-      <div>
-        <h3>See your whole timeline</h3>
-        <p class="mute">Every main period and sub-period with dates, explained in plain language.</p>
+        <label>
+          Birth Time
+          <input type="time" id="birth-time" step="60" required />
+        </label>
+
+        <label class="wide">
+          Birthplace
+          <input type="text" id="place" placeholder="Type any city or town" autocomplete="off" />
+        </label>
+        <div id="places" class="wide" aria-live="polite"></div>
+        <details class="wide">
+          <summary>Place not listed? Enter coordinates</summary>
+          <label>Latitude (south is negative) <input type="number" id="lat" step="any" /></label>
+          <label>Longitude (west is negative) <input type="number" id="lon" step="any" /></label>
+          <label>Time zone <select id="zone"><option value="">Choose</option></select></label>
+        </details>
+        <small class="wide">Place search by <a href="https://open-meteo.com/">Open-Meteo.com</a>. Use the local clock time at your birthplace.</small>
+        <p id="form-error" class="wide err" role="alert"></p>
+
+        <div class="form-actions">
+          <button type="submit" id="calculate-btn" class="btn-primary">Calculate Dasha &amp; Yogas</button>
+          <p class="privacy-badge" role="status">
+            <span class="privacy-dot" aria-hidden="true"></span>
+            Calculated on your device. Only the place name you type is sent for search.
+          </p>
+        </div>
+      </form>
+    </section>
+
+    <section id="results-section" class="results hidden" aria-live="polite">
+      <div class="card active-dasha-card">
+        <div class="card-top">
+          <div>
+            <span class="eyebrow">Current Period</span>
+            <h2 id="current-dasha-title">—</h2>
+            <p id="current-dasha-dates" class="muted"></p>
+          </div>
+          <div class="share-actions">
+            <button type="button" id="copy-result-btn" class="btn-secondary">Copy Result</button>
+            <button type="button" id="download-card-btn" class="btn-secondary">Download Card</button>
+          </div>
+        </div>
+        <p id="dasha-interpretation" class="interpretation"></p>
+        <p id="share-feedback" class="feedback" role="status"></p>
       </div>
-      <button id="buy">Get full report, ₹99</button>
-    </div>
-  </section>
 
-  <article>
-    <h2>What is a Dasha?</h2>
-    <p>Vimshottari Dasha is a system in Vedic astrology that divides 120 years into periods ruled by nine planets. Your starting period depends on the nakshatra the Moon occupied when you were born.</p>
-    <p>Each main period (Mahadasha) is split into nine sub-periods (Antardasha). Treat the readings as a prompt for reflection, not a prediction or a substitute for medical, legal or money advice.</p>
-  </article>
-</main>
+      <div class="card">
+        <h2>Your birth charts</h2>
+        <p class="muted">Numbers are signs (1 = Aries). The top diamond is the Ascendant.</p>
+        <p id="polar" class="err"></p>
+        <div id="charts" class="charts"></div>
+      </div>
 
-<dialog id="dlg">
-  <h2>Reports open soon</h2>
-  <p class="mute">Leave your email and we’ll tell you when the ₹99 report is ready. No payment now.</p>
-  <form id="lead">
-    <label>Email <input type="email" id="email" name="email" required></label>
-    <button>Notify me</button>
-    <p id="msg" role="status"></p>
-  </form>
-  <button class="link" onclick="dlg.close()">Close</button>
-</dialog>
+      <div class="card">
+        <div class="card-top">
+          <div>
+            <span class="eyebrow">Chart Highlights</span>
+            <h2>Raj &amp; Dhana Yoga Signals</h2>
+          </div>
+          <span class="pill">Indicative</span>
+        </div>
+        <div id="yoga-list" class="yoga-grid"></div>
+        <p class="disclaimer">We check five yogas by sign placement only. Aspects and degrees of strength are not considered.</p>
+      </div>
 
-<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
-<script src="script.js"></script>
+      <div class="card">
+        <span class="eyebrow">Timeline</span>
+        <h2>Mahadasha Sequence</h2>
+        <div id="dasha-timeline" class="timeline-list"></div>
+      </div>
+      <div class="card cta">
+        <div>
+          <h2>Get your full report</h2>
+          <p class="muted">Your periods and sub-periods with dates, explained in plain language.</p>
+        </div>
+        <button type="button" id="buy-btn" class="btn-primary">Get full report, ₹99</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="lead-dialog">
+    <h2>Reports open soon</h2>
+    <p class="muted">Leave your email and we’ll tell you when the ₹99 report is ready. No payment now.</p>
+    <form id="lead-form">
+      <label>Email <input type="email" name="email" required /></label>
+      <button class="btn-primary">Notify me</button>
+      <p id="lead-msg" role="status"></p>
+    </form>
+    <button type="button" id="close-dialog" class="btn-secondary">Close</button>
+  </dialog>
+
+  <canvas id="share-canvas" width="1080" height="1350" class="hidden"></canvas>
+  <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+  <script src="astro.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>

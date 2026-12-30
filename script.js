@@ -1,169 +1,259 @@
-// Fill these in before launch
-const POSTHOG_KEY = 'phc_tdk8pbuhqkQzxS2c3zohaxbQMydgUCeLSJMWt4aT2gNc'; // from posthog.com
-const FORM_URL = ''; // e.g. a Formspree endpoint
+const SITE_URL = "https://dasha-calculator-delta.vercel.app/";
+const MS_PER_YEAR = 365.2425 * 24 * 60 * 60 * 1000;
 
-const queue = [];
-let ph;
+const DASHA_ORDER = [
+  { lord: "Ketu", years: 7 },
+  { lord: "Venus", years: 20 },
+  { lord: "Sun", years: 6 },
+  { lord: "Moon", years: 10 },
+  { lord: "Mars", years: 7 },
+  { lord: "Rahu", years: 18 },
+  { lord: "Jupiter", years: 16 },
+  { lord: "Saturn", years: 19 },
+  { lord: "Mercury", years: 17 }
+];
+
+const DASHA_INTERPRETATIONS = {
+  Ketu: "A detachment and course-correction cycle. Strip away noise, finish lingering work, and rely on intuition over hype.",
+  Venus: "Focused on relationships, craft, comfort, and brand value. Good leverage for creative output and strategic partnerships.",
+  Sun: "Visibility, authority, and leadership take center stage. Expect tests around ego, accountability, and owning your niche.",
+  Moon: "Emotionally reactive and public-facing. Routine, mental bandwidth, and audience resonance matter more than speed.",
+  Mars: "High-drive execution and friction. Channel urgency into shipping and fitness rather than reactive arguments.",
+  Rahu: "Unconventional leaps, tech/media exposure, and hunger for scale. Verify facts carefully before big commitments.",
+  Jupiter: "Expansion, mentorship, teaching, and long-term compounding. Protect focus so you don't over-commit.",
+  Saturn: "Structure, discipline, and delayed-but-durable rewards. Consistency beats shortcuts during this window.",
+  Mercury: "Analytical momentum, writing, deals, and skill stacking. Ship fast and document your systems."
+};
+
+let latestReport = null;
+
+const POSTHOG_KEY = "phc_tdk8pbuhqkQzxS2c3zohaxbQMydgUCeLSJMWt4aT2gNc"; // project API key from posthog.com
+const FORM_URL = "";    // e.g. a Formspree endpoint, to collect emails
+
 // Open the site once with ?me to mark this browser as yours (?me=off to undo)
-const flag = new URLSearchParams(location.search).get('me');
-let isMe = flag !== null && flag !== 'off';
+const meFlag = new URLSearchParams(location.search).get("me");
+let isMe = meFlag !== null && meFlag !== "off";
 try {
-  if (flag !== null) localStorage.setItem('isMe', isMe ? '1' : '');
-  isMe = localStorage.getItem('isMe') === '1';
+  if (meFlag !== null) localStorage.setItem("isMe", isMe ? "1" : "");
+  isMe = localStorage.getItem("isMe") === "1";
 } catch {}
 
-const track = (name, props) => {
-  if (isMe) console.log('tracked:', name, props || '');
-  ph ? ph.capture(name, props) : queue.push([name, props]);
-};
-if (POSTHOG_KEY)
-  import('https://cdn.jsdelivr.net/npm/posthog-js@1.200.0/+esm').then((m) => {
-    ph = m.default;
-    ph.init(POSTHOG_KEY, {
-      api_host: 'https://us.i.posthog.com',
-      autocapture: false,
-      disable_session_recording: true,
-    });
-    ph.register({ is_test: isMe });
-    queue.forEach((q) => ph.capture(...q));
+let posthog = null;
+const queue = [];
+function trackEvent(name, props = {}) {
+  if (isMe) console.log("tracked:", name, props);
+  posthog ? posthog.capture(name, props) : queue.push([name, props]);
+}
+if (POSTHOG_KEY) {
+  import("https://cdn.jsdelivr.net/npm/posthog-js@1.200.0/+esm").then((m) => {
+    posthog = m.default;
+    posthog.init(POSTHOG_KEY, { api_host: "https://us.i.posthog.com", autocapture: false, disable_session_recording: true });
+    posthog.register({ is_test: isMe });
+    queue.forEach((q) => posthog.capture(...q));
   });
-
-const P = [
-  ['Ketu', 7, '#b79cff', 'letting go, introspection and sudden turns'],
-  ['Venus', 20, '#ff8fc2', 'relationships, comfort and creativity'],
-  ['Sun', 6, '#ff8b4d', 'authority, confidence and recognition'],
-  ['Moon', 10, '#cfe4ff', 'emotions, home and change'],
-  ['Mars', 7, '#ff6b6b', 'energy, courage and conflict'],
-  ['Rahu', 18, '#5fd3c4', 'ambition, the unfamiliar and restlessness'],
-  ['Jupiter', 16, '#f4b13e', 'learning, growth and guidance'],
-  ['Saturn', 19, '#7f9cff', 'discipline, patience and responsibility'],
-  ['Mercury', 17, '#7ddc7a', 'study, communication and trade'],
-];
-const NAK =
-  'Ashwini,Bharani,Krittika,Rohini,Mrigashira,Ardra,Punarvasu,Pushya,Ashlesha,Magha,Purva Phalguni,Uttara Phalguni,Hasta,Chitra,Swati,Vishakha,Anuradha,Jyeshtha,Mula,Purva Ashadha,Uttara Ashadha,Shravana,Dhanishta,Shatabhisha,Purva Bhadrapada,Uttara Bhadrapada,Revati'.split(
-    ',',
-  );
-const RASHI =
-  'Mesha (Aries),Vrishabha (Taurus),Mithuna (Gemini),Karka (Cancer),Simha (Leo),Kanya (Virgo),Tula (Libra),Vrischika (Scorpio),Dhanu (Sagittarius),Makara (Capricorn),Kumbha (Aquarius),Meena (Pisces)'.split(
-    ',',
-  );
-const YEAR = 365.25 * 864e5;
-const $ = (id) => document.getElementById(id);
-const fmt = (ms) =>
-  new Date(ms).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'Asia/Kolkata',
-  });
-
-function drawWheel(active) {
-  const pt = (a, r) => [200 + r * Math.sin(a), 200 - r * Math.cos(a)];
-  let a = 0,
-    out = '';
-  P.forEach(([n, y, c], i) => {
-    const b = a + (y / 120) * 2 * Math.PI,
-      g = 0.015;
-    const [x1, y1] = pt(a + g, 150),
-      [x2, y2] = pt(b - g, 150),
-      [tx, ty] = pt((a + b) / 2, 183);
-    out += `<path d="M${x1} ${y1}A150 150 0 0 1 ${x2} ${y2}" fill="none" stroke="${c}" stroke-width="${i === active ? 34 : 20}" opacity="${active == null || i === active ? 1 : 0.3}"/><text x="${tx}" y="${ty + 4}">${n}</text>`;
-    a = b;
-  });
-  const mid =
-    active == null
-      ? ['120', 'years, nine planets']
-      : [P[active][0], 'your current period'];
-  out += `<text x="200" y="200" style="font:400 44px Marcellus,serif">${mid[0]}</text><text x="200" y="232">${mid[1]}</text>`;
-  $('wheel').innerHTML = out;
 }
 
-function compute(birth, now) {
-  const years = (birth - Date.UTC(2000, 0, 1, 12)) / YEAR;
-  const ayan = 23.853 + 0.013969 * years; // Lahiri, approximate
-  const moon =
-    (Astronomy.EclipticGeoMoon(new Date(birth)).lon - ayan + 360) % 360;
-  const pos = moon / (360 / 27),
-    n = Math.floor(pos);
-  let i = n % 9,
-    start = birth - (pos - n) * P[i][1] * YEAR;
-  while (start + P[i][1] * YEAR <= now) {
-    start += P[i][1] * YEAR;
-    i = (i + 1) % 9;
-  }
-  let s = start,
-    j = i,
-    len;
-  for (let k = 0; k < 9; k++, j = (j + 1) % 9) {
-    len = ((P[i][1] * P[j][1]) / 120) * YEAR;
-    if (s + len > now || k === 8) break;
-    s += len;
-  }
-  return {
-    moon,
-    n,
-    i,
-    j,
-    start,
-    end: start + P[i][1] * YEAR,
-    antarEnd: s + len,
-  };
+function rotateFrom(lord) {
+  const idx = DASHA_ORDER.findIndex((d) => d.lord === lord);
+  const start = idx === -1 ? 0 : idx;
+  return [...DASHA_ORDER.slice(start), ...DASHA_ORDER.slice(0, start)];
 }
 
-$('f').onsubmit = (e) => {
-  e.preventDefault();
-  const d = $('d').value,
-    t = $('t').value,
-    now = Date.now();
-  const birth = Date.parse(`${d}T${t}:00+05:30`);
-  const fail = (m) => ($('err').textContent = m);
-  if (!d || !t) return fail('Enter both your date and time of birth.');
-  if (d < '1920-01-01' || birth > now)
-    return fail('Choose a date between 1920 and today.');
-  if (!window.Astronomy)
-    return fail(
-      'The calculator didn’t load. Check your connection and refresh.',
-    );
-  fail('');
-  const r = compute(birth, now),
-    pct = ((now - r.start) / (r.end - r.start)) * 100;
-  $('now').textContent = `You’re in ${P[r.i][0]} Mahadasha until ${fmt(r.end)}`;
-  $('meaning').textContent = `Traditionally linked with ${P[r.i][3]}.`;
-  $('rashi').textContent = RASHI[Math.floor(r.moon / 30)];
-  $('nak').textContent = NAK[r.n];
-  $('antar').textContent = P[r.j][0];
-  $('antarEnd').textContent = `until ${fmt(r.antarEnd)}`;
-  $('progText').textContent =
-    `${Math.round(pct)}% of this Mahadasha is behind you (it began ${fmt(r.start)}).`;
-  $('result').hidden = false;
-  drawWheel(r.i);
-  requestAnimationFrame(() => ($('prog').style.width = pct + '%'));
-  $('result').scrollIntoView();
-  track('dasha_calculated');
-};
+function buildMahadashas(birthDate, startLord) {
+  const sequence = rotateFrom(startLord);
+  let cursor = new Date(birthDate.getTime());
+  return sequence.map((item) => {
+    const start = new Date(cursor.getTime());
+    const end = new Date(cursor.getTime() + item.years * MS_PER_YEAR);
+    cursor = end;
+    return { lord: item.lord, years: item.years, start, end };
+  });
+}
 
-$('buy').onclick = () => {
-  $('dlg').showModal();
-  track('report_clicked', { price: 99 });
-};
+function getAntardasha(maha, now) {
+  const totalMs = maha.end.getTime() - maha.start.getTime();
+  const totalYears = DASHA_ORDER.reduce((sum, d) => sum + d.years, 0);
+  const subOrder = rotateFrom(maha.lord);
+  let cursor = maha.start.getTime();
 
-$('lead').onsubmit = async (e) => {
+  for (const sub of subOrder) {
+    const sliceMs = totalMs * (sub.years / totalYears);
+    const next = cursor + sliceMs;
+    if (now.getTime() >= cursor && now.getTime() < next) {
+      return { lord: sub.lord, start: new Date(cursor), end: new Date(next) };
+    }
+    cursor = next;
+  }
+  return { lord: subOrder[0].lord, start: maha.start, end: maha.end };
+}
+
+function formatDate(d) {
+  return d.toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" });
+}
+
+function buildShareText(report) {
+  const yogas = report.yogas.map((y) => y.name).join(" • ");
+  return [
+    `My Vimshottari Dasha: ${report.maha.lord} Mahadasha → ${report.antar.lord} Antardasha (ends ${formatDate(report.antar.end)})`,
+    `Yoga signals: ${yogas || "none of the five checked"}`,
+    `Check yours: ${SITE_URL}`
+  ].join("\n");
+}
+
+function renderReport(report) {
+  latestReport = report;
+  document.getElementById("results-section").classList.remove("hidden");
+
+  document.getElementById("current-dasha-title").textContent =
+    `${report.maha.lord} Mahadasha → ${report.antar.lord} Antardasha`;
+  document.getElementById("current-dasha-dates").textContent =
+    `Antardasha window: ${formatDate(report.antar.start)} – ${formatDate(report.antar.end)}`;
+
+  const mahaText = DASHA_INTERPRETATIONS[report.maha.lord] || "";
+  const antarText = DASHA_INTERPRETATIONS[report.antar.lord] || "";
+  document.getElementById("dasha-interpretation").textContent =
+    `${mahaText} Currently inside ${report.antar.lord} sub-period: ${antarText.toLowerCase()}`;
+
+  const yogaList = document.getElementById("yoga-list");
+  yogaList.innerHTML = !report.yogas.length ? "<p>None of the five yogas we check are present.</p>" : report.yogas
+    .map(
+      (y) => `
+      <article class="yoga-item">
+        <span class="eyebrow">${y.type}</span>
+        <h3>${y.name}</h3>
+        <p>${y.summary}</p>
+      </article>`
+    )
+    .join("");
+
+  const timeline = document.getElementById("dasha-timeline");
+  timeline.innerHTML = report.mahadashas
+    .map((m) => {
+      const isCurrent = m.lord === report.maha.lord;
+      return `
+        <div class="timeline-row ${isCurrent ? "is-current" : ""}">
+          <strong>${m.lord} (${m.years}y)${isCurrent ? " · Active" : ""}</strong>
+          <span class="muted">${formatDate(m.start)} – ${formatDate(m.end)}</span>
+        </div>`;
+    })
+    .join("");
+}
+
+function downloadShareCard(report) {
+  const canvas = document.getElementById("share-canvas");
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#0d1017";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = "#e5b567";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(48, 48, canvas.width - 96, canvas.height - 96);
+
+  ctx.fillStyle = "#e5b567";
+  ctx.font = "600 28px system-ui, sans-serif";
+  ctx.fillText("VIMSHOTTARI DASHA & YOGA SNAPSHOT", 96, 145);
+
+  ctx.fillStyle = "#eef2f7";
+  ctx.font = "700 58px system-ui, sans-serif";
+  ctx.fillText(`${report.maha.lord} Mahadasha`, 96, 250);
+  ctx.font = "500 42px system-ui, sans-serif";
+  ctx.fillStyle = "#9aa6b8";
+  ctx.fillText(`→ ${report.antar.lord} Antardasha`, 96, 315);
+
+  ctx.fillStyle = "#eef2f7";
+  ctx.font = "600 32px system-ui, sans-serif";
+  ctx.fillText("Raj / Dhana Yoga Signals", 96, 450);
+
+  report.yogas.forEach((y, i) => {
+    const yPos = 525 + i * 140;
+    ctx.fillStyle = "#151a24";
+    ctx.fillRect(96, yPos - 55, canvas.width - 192, 112);
+    ctx.fillStyle = "#e5b567";
+    ctx.font = "600 22px system-ui, sans-serif";
+    ctx.fillText(y.type.toUpperCase(), 124, yPos - 16);
+    ctx.fillStyle = "#eef2f7";
+    ctx.font = "600 32px system-ui, sans-serif";
+    ctx.fillText(y.name, 124, yPos + 28);
+  });
+
+  ctx.fillStyle = "#9aa6b8";
+  ctx.font = "500 28px system-ui, sans-serif";
+  ctx.fillText(`Ends ${formatDate(report.antar.end)} · Indicative signal`, 96, 1080);
+
+  ctx.fillStyle = "#e5b567";
+  ctx.font = "700 32px system-ui, sans-serif";
+  ctx.fillText(SITE_URL, 96, 1210);
+
+  const link = document.createElement("a");
+  link.download = "dasha-yoga-card.png";
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+
+  trackEvent("share_clicked", { method: "download_card", maha: report.maha.lord });
+}
+
+$("dasha-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  if (!FORM_URL)
-    return ($('msg').textContent =
-      'Email signup isn’t connected yet. Add FORM_URL in the code.');
+  const date = $("birth-date").value, time = $("birth-time").value, where = getPlace();
+  const fail = (m) => ($("form-error").textContent = m);
+  if (!date || !time) return fail("Enter your birth date and time.");
+  if (!where) return fail("Pick a place from the list, or fill in all three coordinate fields.");
+  if (!window.Astronomy) return fail("The astronomy library didn’t load. Check your connection and refresh.");
+  const birth = toUTC(date, time, where.zone), now = new Date();
+  if (birth > now.getTime()) return fail("The birth date is in the future.");
+  fail("");
+
+  const pos = positions(birth, where);
+  const nak = pos.list.find((p) => p.key === "Mo").L / (360 / 27);
+  const first = DASHA_ORDER[Math.floor(nak) % 9];
+  const start = birth - (nak % 1) * first.years * MS_PER_YEAR;
+  const mahadashas = buildMahadashas(new Date(start), first.lord);
+  const maha = mahadashas.find((m) => now >= m.start && now < m.end) || mahadashas[0];
+  const antar = getAntardasha(maha, now);
+  mahadashas[0].start = maha === mahadashas[0] ? mahadashas[0].start : new Date(birth);
+
+  drawCharts(pos);
+  renderReport({ maha, antar, mahadashas, yogas: findYogas(pos) });
+  $("polar").textContent = Math.abs(where.lat) > 66 ? "Near the poles the Ascendant is unreliable." : "";
+  trackEvent("dasha_calculated");
+  $("results-section").scrollIntoView();
+});
+
+document.getElementById("copy-result-btn").addEventListener("click", async () => {
+  if (!latestReport) return;
+  const feedback = document.getElementById("share-feedback");
+  const text = buildShareText(latestReport);
   try {
-    const res = await fetch(FORM_URL, {
-      method: 'POST',
-      headers: { Accept: 'application/json' },
-      body: new FormData(e.target),
-    });
-    if (!res.ok) throw 0;
-    $('msg').textContent = 'Saved. We’ll email you when reports open.';
-    track('email_left');
+    await navigator.clipboard.writeText(text);
+    feedback.textContent = "Copied result summary + link to clipboard.";
   } catch {
-    $('msg').textContent = 'That didn’t save. Please try again.';
+    feedback.textContent = text;
   }
-};
+  trackEvent("share_clicked", { method: "copy_text", maha: latestReport.maha.lord });
+});
 
-drawWheel();
+document.getElementById("download-card-btn").addEventListener("click", () => {
+  if (!latestReport) return;
+  downloadShareCard(latestReport);
+  document.getElementById("share-feedback").textContent = "Downloaded shareable PNG card.";
+});
+
+$("buy-btn").addEventListener("click", () => {
+  $("lead-dialog").showModal();
+  trackEvent("report_clicked", { price: 99 });
+});
+$("close-dialog").addEventListener("click", () => $("lead-dialog").close());
+$("lead-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const say = (m) => ($("lead-msg").textContent = m);
+  if (!FORM_URL) return say("Email signup isn’t connected yet.");
+  try {
+    const res = await fetch(FORM_URL, { method: "POST", headers: { Accept: "application/json" }, body: new FormData(e.target) });
+    if (!res.ok) throw 0;
+    say("Saved. We’ll email you when reports open.");
+    trackEvent("email_left");
+  } catch {
+    say("That didn’t save. Please try again.");
+  }
+});
